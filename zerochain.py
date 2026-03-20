@@ -170,7 +170,16 @@ if __name__ == "__main__":
     print("  show                   — show current chain")
     print("  quit                   — exit")
     print("\nType 'show' to begin.\n")
-    
+    print("Available commands:")
+    print("  add <text>             — add to current tip")
+    print("  add-from <hash> <text> — fork from any node")
+    print("  challenge <hash> <reason> — critique any node")
+    print("  reconcile <hash> <summary> [target] — collapse branch to core")
+    print("  branches <hash>        — show full subtree from node")
+    print("  show                   — display current chain")
+    print("  quit                   — exit")
+    print("  help                   — show this list")
+    print()
     while True:
         cmd = input("> ").strip()
         if not cmd:
@@ -217,5 +226,16 @@ if __name__ == "__main__":
             summary = parts[1]
             target_hash = parts[2] if len(parts) > 2 else None
             chain.reconcile_to_core(branch_hash, summary, target_hash)
+        elif cmd == "help":
+            print("Available commands:")
+            print("  add <text>             — add to current tip")
+            print("  add-from <hash> <text> — fork from any node")
+            print("  challenge <hash> <reason> — critique any node")
+            print("  reconcile <hash> <summary> [target] — collapse branch to core")
+            print("  branches <hash>        — show full subtree from node")
+            print("  show                   — display current chain")
+            print("  quit                   — exit")
+            print("  help                   — show this list")
+            print()
         else:
             print("Unknown command. Try add, add-from, challenge, reconcile, branches, show, quit")
