@@ -130,21 +130,41 @@ class FPChain:
         print(f"  Summary: {summary}")
     
     def show_chain(self):
-        """Display current chain (collapsed view)."""
         if not self.nodes:
-            print("Chain empty.")
+            print("Chain empty. Add your first node.")
             return
         
-        print("Current Chain (branches shown where forks exist):")
-        for i, node in enumerate(self.nodes):
-            prefix = "└─ " if i == len(self.nodes)-1 else "├─ "
-            parent = node.parent_hash[:8] if node.parent_hash else "genesis"
+        print("Current Chain (ASCII tree view):")
+        # Build parent-to-children map
+        children = {}
+        for node in self.nodes:
+            parent = node.parent_hash
+            if parent not in children:
+                children[parent] = []
+            children[parent].append(node)
+        
+        def print_tree(node, prefix=""):
             tag = "[GENESIS]" if node.is_genesis else ""
             c_tag = "[CHALLENGE]" if node.content.startswith("CHALLENGE on") else ""
             r_tag = "[RECONCILE]" if node.content.startswith("[RECONCILE]") else ""
-            print(f"{prefix}{node.hash} ← {parent}  {node.timestamp[:19]} {tag}{c_tag}{r_tag}")
-            print(f"   {node.content}")
+            print(f"{prefix}└─ {node.hash} ← {node.parent_hash[:8] if node.parent_hash else 'genesis'}  {node.timestamp[:19]} {tag}{c_tag}{r_tag}")
+            print(f"{prefix}   {node.content[:120]}{'...' if len(node.content)>120 else ''}")
             print()
+            
+            # If reconciled, collapse children (show only summary)
+            if r_tag:
+                print(f"{prefix}   (Reconciled branch collapsed — use 'branches {node.parent_hash[:8]}' for full history)")
+                return
+            
+            # Recurse children
+            child_list = children.get(node.hash, [])
+            for i, child in enumerate(child_list):
+                new_prefix = prefix + ("│   " if i < len(child_list)-1 else "    ")
+                print_tree(child, new_prefix)
+        
+        # Start from genesis
+        genesis = self.nodes[0]
+        print_tree(genesis)
     
     def branches_from(self, target_hash: str):
         """List all direct children of a node (full branch history)."""
@@ -156,6 +176,22 @@ class FPChain:
         for node in branches:
             print(f"  - {node.hash}  {node.timestamp[:19]}")
             print(f"    {node.content[:80]}{'...' if len(node.content)>80 else ''}")
+    def search(self, keyword: str):
+        """Search for nodes containing the keyword (case-insensitive)."""
+        keyword = keyword.lower()
+        results = []
+        for node in self.nodes:
+            if keyword in node.content.lower() or keyword in node.hash.lower():
+                results.append(node)
+        if not results:
+            print(f"No nodes found containing '{keyword}'")
+            return
+        print(f"Found {len(results)} nodes matching '{keyword}':")
+        for node in results:
+            parent = node.parent_hash[:8] if node.parent_hash else "genesis"
+            print(f"  - {node.hash} ← {parent}  {node.timestamp[:19]}")
+            print(f"    {node.content[:80]}{'...' if len(node.content)>80 else ''}")
+            print()
 
 # Interactive shell
 if __name__ == "__main__":
@@ -237,5 +273,11 @@ if __name__ == "__main__":
             print("  quit                   — exit")
             print("  help                   — show this list")
             print()
+        elif cmd.startswith("search "):
+            keyword = cmd[7:].strip()
+            if not keyword:
+                print("Usage: search <keyword>")
+                continue
+            chain.search(keyword)
         else:
             print("Unknown command. Try add, add-from, challenge, reconcile, branches, show, quit")
